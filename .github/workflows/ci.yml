@@ -56,7 +56,7 @@ jobs:
       - name: El modelo simulado no queda publicado
         run: "! curl -s --max-time 3 http://127.0.0.1:8000/health"
       - if: always()
-        run: docker compose logs --no-color guard api lab | tail -60
+        run: docker compose logs --no-color web guard api lab | tail -80
       - if: always()
         run: docker compose down -v
 
