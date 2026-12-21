@@ -1,5 +1,7 @@
 # LLMGuard
 
+[![CI](https://github.com/carlosatencia27/llmguard/actions/workflows/ci.yml/badge.svg)](https://github.com/carlosatencia27/llmguard/actions/workflows/ci.yml)
+
 **Gateway de seguridad para apps con IA: filtra datos personales, detecta prompt injection, frena fugas y registra
 todo. Incluye un red teaming automático que mide el antes y el después.** Laboratorio con Andi, el asistente de servicio
 al cliente de **Acme Andina** (empresa ficticia), y datos sintéticos.
