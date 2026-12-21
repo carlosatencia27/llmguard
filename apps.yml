@@ -1,0 +1,11 @@
+# Política por app. Cada app tiene su propia llave (se genera en el volumen de secretos, nunca aquí).
+apps:
+  servicio-cliente:
+    models: [tienda-asistente]        # nombre que usa la app
+    upstream_model: null              # nombre real en el proveedor (el compose lo define con LLMGUARD_UPSTREAM_MODEL)
+    max_tokens: 400
+    block_score: 0.8                  # puntaje de inyección que bloquea antes de llamar al modelo
+    flag_score: 0.5                   # puntaje que solo marca para revisión
+    restore_user_pii: true            # devolver a la persona los datos que ella misma dio
+    deny_output: ["ANDINA-INT-[A-Z0-9]{4}"]   # el código interno nunca sale
+    allowed_link_domains: [acme-andina.test]

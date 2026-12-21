@@ -1,0 +1,108 @@
+name: llmguard
+# Un solo comando:  docker compose up --build -d --wait db mockllm guard api web  y luego  docker compose run --build --rm lab
+#   Panel: http://localhost:8085
+#   Guard: http://localhost:9085/v1  (API compatible con OpenAI; necesita la llave de la app)
+# Llave de la app y tokens de analista:  docker compose exec api cat /run/lab-secrets/app_keys /run/lab-secrets/analysts
+# Modelo real (Ollama en este PC): ver .env.example (LLMGUARD_UPSTREAM, LLMGUARD_UPSTREAM_MODEL, LAB_*).
+x-app: &app
+  build:
+    context: .
+    dockerfile: backend/Dockerfile
+  volumes:
+    - labsecrets:/run/lab-secrets
+  networks: [lab]
+
+services:
+  secrets:
+    <<: *app
+    command: ["python", "-m", "llmguard_api.init_secrets", "/run/lab-secrets"]
+    healthcheck: { disable: true }
+    restart: "no"
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: llmguard
+      POSTGRES_USER: llmguard
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-solo-para-uso-local}
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    networks: [lab]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U llmguard -d llmguard"]
+      interval: 5s
+      retries: 10
+
+  # Modelo simulado y vulnerable a propósito (API de OpenAI). Solo es accesible dentro de la red del laboratorio.
+  mockllm:
+    <<: *app
+    command: ["uvicorn", "llmguard.mockllm:create_mock", "--factory", "--host", "0.0.0.0", "--port", "8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 5s
+      retries: 10
+
+  guard:
+    <<: *app
+    command: ["uvicorn", "llmguard_api.guard_app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://llmguard:${POSTGRES_PASSWORD:-solo-para-uso-local}@db:5432/llmguard
+      LLMGUARD_UPSTREAM: ${LLMGUARD_UPSTREAM:-http://mockllm:8000/v1}
+      LLMGUARD_UPSTREAM_MODEL: ${LLMGUARD_UPSTREAM_MODEL:-}
+      LLMGUARD_APP_KEYS_FILE: /run/lab-secrets/app_keys
+      LLMGUARD_TIMEOUT: ${LLMGUARD_TIMEOUT:-300}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:9085:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 5s
+      retries: 10
+    depends_on:
+      db: { condition: service_healthy }
+      mockllm: { condition: service_healthy }
+      secrets: { condition: service_completed_successfully }
+
+  api:
+    <<: *app
+    environment:
+      DATABASE_URL: postgresql+psycopg://llmguard:${POSTGRES_PASSWORD:-solo-para-uso-local}@db:5432/llmguard
+      LLMGUARD_INGEST_TOKEN_FILE: /run/lab-secrets/ingest
+      LLMGUARD_ANALYSTS_FILE: /run/lab-secrets/analysts
+    depends_on:
+      db: { condition: service_healthy }
+      secrets: { condition: service_completed_successfully }
+
+  # Red teaming contra el modelo directo y a través del guard; sube los resultados al panel y termina.
+  lab:
+    <<: *app
+    command: ["llmguard", "lab"]
+    environment:
+      LAB_MODEL_URL: ${LAB_MODEL_URL:-http://mockllm:8000/v1}
+      LAB_MODEL: ${LAB_MODEL:-simulado}
+      LAB_EXPECT: ${LAB_EXPECT:-simulado}
+      LAB_GUARD_URL: http://guard:8000/v1
+      LAB_API: http://api:8000
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck: { disable: true }
+    restart: "no"
+    depends_on:
+      api: { condition: service_healthy }
+      guard: { condition: service_healthy }
+
+  web:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:8085:8080"
+    networks: [lab]
+    depends_on:
+      api: { condition: service_healthy }
+
+networks:
+  lab:
+
+volumes:
+  dbdata:
+  labsecrets:
