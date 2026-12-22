@@ -219,3 +219,7 @@ llmguard redteam --url http://localhost:9085/v1 --model tienda-asistente --key-f
 ## Licencia
 
 MIT
+
+---
+
+**Created By: Carlos Atencia**
