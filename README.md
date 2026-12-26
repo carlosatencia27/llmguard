@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/carlosatencia27/llmguard/actions/workflows/ci.yml/badge.svg)](https://github.com/carlosatencia27/llmguard/actions/workflows/ci.yml)
 
+> **In English:** a security gateway for LLM applications. It filters personal data, detects prompt injection and blocks data leaks, and an automated red-teaming suite measures results with and without the guard. Python, PostgreSQL, TypeScript and Docker, with synthetic data.
+
 **Gateway de seguridad para apps con IA: filtra datos personales, detecta prompt injection, frena fugas y registra
 todo. Incluye un red teaming automático que mide el antes y el después.** Laboratorio con Andi, el asistente de servicio
 al cliente de **Acme Andina** (empresa ficticia), y datos sintéticos.
